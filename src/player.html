@@ -1,0 +1,118 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Video · YouTube</title>
+    <style>
+      html,
+      body,
+      iframe,
+      main {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: #101114;
+        color: white;
+        font: 14px system-ui;
+        overflow: hidden;
+        border: 0;
+      }
+      main {
+        display: grid;
+        place-content: center;
+        text-align: center;
+        gap: 16px;
+      }
+      button {
+        background: #85d4ff;
+        color: #132737;
+        border: none;
+        padding: 10px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>Loading video…</main>
+    <script>
+      const id = "__VIDEO_ID__";
+      let player;
+      function finish(message) {
+        document.title = message;
+        player?.destroy();
+        player = null;
+        const box = document.createElement("main"),
+          btn = document.createElement("button");
+        box.textContent = message;
+        btn.textContent = "Play again";
+        btn.onclick = start;
+        box.append(btn);
+        document.body.replaceChildren(box);
+      }
+      function start() {
+        const mount = document.createElement("div");
+        document.body.replaceChildren(mount);
+        if (!window.YT?.Player) {
+          finish("Cortex:YouTubeError:network");
+          return;
+        }
+        player = new YT.Player(mount, {
+          host: "https://www.youtube-nocookie.com",
+          width: "100%",
+          height: "100%",
+          videoId: id,
+          playerVars: {
+            rel: 0,
+            playsinline: 1,
+            fs: 0,
+            origin: location.origin,
+          },
+          events: {
+            onReady() {
+              document.title = "YouTube · Ready";
+              if (location.hash === "#playback-test") {
+                player.mute();
+                player.playVideo();
+                let last = 0;
+                const watch = setInterval(() => {
+                  if (!player) return clearInterval(watch);
+                  const now = player.getCurrentTime();
+                  if (
+                    player.getPlayerState() === YT.PlayerState.PLAYING &&
+                    now > last + 0.35
+                  ) {
+                    document.title = "YouTube · Playing";
+                    player.pauseVideo();
+                    clearInterval(watch);
+                  }
+                }, 500);
+              }
+            },
+            onStateChange(e) {
+              if (e.data === YT.PlayerState.ENDED) {
+                finish("Video finished");
+                return;
+              }
+              const current = e.target.getVideoData()?.video_id;
+              if (current && current !== id)
+                finish("Only the selected video can play here.");
+            },
+            onError(e) {
+              finish("Cortex:YouTubeError:" + e.data);
+            },
+          },
+        });
+      }
+      window.onYouTubeIframeAPIReady = start;
+    </script>
+    <script
+      src="https://www.youtube.com/iframe_api"
+      onerror="
+        document.querySelector('main').textContent =
+          'Unable to reach YouTube. Check your connection and reload.'
+      "
+    ></script>
+  </body>
+</html>
